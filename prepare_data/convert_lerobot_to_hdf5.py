@@ -10,6 +10,7 @@ python unitree_lerobot/utils/convert_lerobot_to_h5.py \
 """
 
 import os
+import tempfile
 import cv2
 import h5py
 import argparse
@@ -17,11 +18,12 @@ import numpy as np
 from tqdm import tqdm
 from pathlib import Path
 from collections import defaultdict
-from lerobot.datasets.lerobot_dataset import LeRobotDataset
 
 
 class LeRobotDataProcessor:
     def __init__(self, repo_id: str, root: str = None, image_dtype: str = "to_unit8") -> None:
+        from lerobot.datasets.lerobot_dataset import LeRobotDataset
+
         self.image_dtype = image_dtype
         self.dataset = LeRobotDataset(repo_id=repo_id, root=root, video_backend="pyav")
 
@@ -109,8 +111,16 @@ class H5Writer:
     def write_to_h5(self, episode: dict) -> None:
         """Write episode data to HDF5 file."""
 
+        # The conversion loop skips existing files on resume. Only expose a
+        # completed episode after all datasets have been written and closed.
+        name = f"episode_{episode['episode_index']}.hdf5"
+        with tempfile.TemporaryDirectory(dir=self.output_dir) as folder:
+            temporary = Path(folder) / name
+            self._write_episode(temporary, episode)
+            os.replace(temporary, Path(self.output_dir) / name)
+
+    def _write_episode(self, h5_path: Path, episode: dict) -> None:
         episode_length = episode["episode_length"]
-        episode_index = episode["episode_index"]
         state = episode["state"]
         action = episode["action"]
         ee_state = episode["ee_state"]
@@ -129,8 +139,6 @@ class H5Writer:
             "ee_action": [ee_action],
             **{f"/observations/images/{k}": [v] for k, v in cameras.items()},
         }
-
-        h5_path = os.path.join(self.output_dir, f"episode_{episode_index}.hdf5")
 
         with h5py.File(h5_path, "w", rdcc_nbytes=1024**2 * 2, libver="latest") as root:
             # Set attributes
