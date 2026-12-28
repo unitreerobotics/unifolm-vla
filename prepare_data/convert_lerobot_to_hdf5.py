@@ -46,7 +46,10 @@ class LeRobotDataProcessor:
                 for key, value in step.items()
                 if key.startswith("observation.image") and len(key.split(".")) >= 3
             }
-
+            if not image_dict or (step_idx != from_idx and image_dict.keys() != cameras.keys()):
+                raise ValueError(
+                    f"Episode {episode_index}, step {step_idx}: missing or inconsistent camera streams"
+                )
 
             for key, value in image_dict.items():
                 if self.image_dtype == "to_unit8":
