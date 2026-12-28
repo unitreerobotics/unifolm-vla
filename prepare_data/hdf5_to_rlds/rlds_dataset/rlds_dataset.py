@@ -79,10 +79,8 @@ def _generate_examples(paths) -> Iterator[Tuple[str, Any]]:
             images_right_wrist = F['observations']["images"]["cam_right_wrist"][:]  
             
             language_raw_data = F['language_raw']
-            if language_raw_data.shape == (): 
-                language_instruction = str(language_raw_data[()])
-            else:  
-                language_instruction = str(language_raw_data[0])
+            index = () if language_raw_data.shape == () else 0
+            language_instruction = language_raw_data.asstr(encoding="utf-8")[index]
 
         episode = []
         for i in range(actions.shape[0]):
